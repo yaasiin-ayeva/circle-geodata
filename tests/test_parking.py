@@ -112,5 +112,24 @@ check("every place: both directions", len({round(c["yaw"]) for c, (_, _, n, _) i
 taxis = sum(c["colour"] == "taxi" for c in cars) / len(cars)
 check("every place: some taxis, not most", 0.03 < taxis < 0.25, f"{taxis:.0%} of {len(cars)}")
 
+# One-way roads (the director's drive by African Union Park, 28 Nov 2026): parked on the right of the way the traffic
+# runs only, and facing it. "East Way" runs east at y = 60, "West Way" west at y = 100 (its right is north), and
+# "Carriageway" is found as a dual carriageway's (CARRIAGEWAY_W) rather than named, east at y = 125.
+ones = [("east", "residential", "East Way", LineString([(30, 60), (150, 60)])),
+        ("west", "residential", "West Way", LineString([(150, 100), (30, 100)])),
+        ("carr", "residential", "", LineString([(30, 125), (150, 125)]))]
+bd.CARRIAGEWAY_W["carr"] = 6.0
+cars = bd.place_parked(every, pieces + ones, buildings, lap, one_way=("East Way", "West Way"))
+del bd.CARRIAGEWAY_W["carr"]
+on = {n: [c for c in cars if abs(c["z"] - y) < 4 and 25 <= c["x"] <= 155] for n, y in (("east", 60), ("west", 100), ("carr", 125))}
+check("one way: places found on each one-way road", all(len(v) >= 5 for v in on.values()), {k: len(v) for k, v in on.items()})
+check("one way: none on the left of the traffic",
+      all(c["z"] < 60 for c in on["east"]) and all(c["z"] > 100 for c in on["west"]) and all(c["z"] < 125 for c in on["carr"]))
+check("one way: all facing the way the traffic runs",
+      all(abs(c["yaw"] - 90) < 0.2 for c in on["east"] + on["carr"]) and all(abs(abs(c["yaw"]) - 90) < 0.2 and c["yaw"] < 0 for c in on["west"]),
+      sorted({c["yaw"] for v in on.values() for c in v}))
+check("one way: two-way streets still parked on both sides, both ways",
+      len({round(c["yaw"]) for c in cars if abs(c["z"]) < 4}) == 2 and {c["z"] > 0 for c in cars if abs(c["z"]) < 4} == {True, False})
+
 print("parking: " + ("all checks passed" if not failures else f"{failures} failed"))
 sys.exit(1 if failures else 0)
