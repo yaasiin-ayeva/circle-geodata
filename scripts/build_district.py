@@ -1549,10 +1549,14 @@ def build(args):
     if rules.get("parking"):
         pieces = []
         for rid, cls, name, g in roads:
-            g = g.intersection(clip)
-            pieces += [(rid, cls, name, l) for l in ([g] if isinstance(g, LineString) else list(getattr(g, "geoms", [])))
+            whole, g = g, g.intersection(clip)
+            # Each piece the way its road's geometry runs (a one-way road's traffic runs so: place_parked).
+            pieces += [(rid, cls, name, l if not isinstance(whole, LineString) or whole.project(Point(l.coords[0])) <= whole.project(Point(l.coords[-1]))
+                        else LineString(l.coords[::-1]))
+                       for l in ([g] if isinstance(g, LineString) else list(getattr(g, "geoms", [])))
                        if isinstance(l, LineString) and l.length >= 1]
-        parked = place_parked(rules["parking"], pieces, keep_out + landmark_ground + lm_grounds + [p for _, p in yards] + fuel_ground, lap)
+        parked = place_parked(rules["parking"], pieces, keep_out + landmark_ground + lm_grounds + [p for _, p in yards] + fuel_ground, lap,
+                              one_way=ONE_WAY_ROADS)
         if on_structures:
             # And none where a ramp comes down onto the road (FOOT_CLEAR_M round its foot): its lanes merge there.
             ramp_feet = [Point(p["pts"][i]).buffer(FOOT_CLEAR_M) for p in elev for i in (0, -1) if abs(p["off"][i]) < 0.3]
@@ -2202,7 +2206,7 @@ def traffic_network(roads, clip, one_way=()):
     return out
 
 
-def place_parked(rule, pieces, buildings, lap, widths=ROAD_WIDTH):
+def place_parked(rule, pieces, buildings, lap, widths=ROAD_WIDTH, one_way=()):
     """Cars parked parallel to the road edge, for a district without a dressed block (DISTRICT_RULES "parking").
 
     pieces: (road id, class, name, line) of every road in the district, clipped to it, in metres; the rule's classes
@@ -2212,7 +2216,11 @@ def place_parked(rule, pieces, buildings, lap, widths=ROAD_WIDTH):
     clears the junctions, the buildings (the car's long axis, rule "building_m" away), the spawn and the cars already
     placed. A car also stays off every other road's asphalt (its centre half a car's width outside that carriageway),
     which keeps it out of the side street at a sharp junction and off a road running alongside. The heading is
-    along the road, either way. Returns [{"x", "z", "y", "yaw", "colour"}] in builder axes, yaw in degrees
+    along the road, either way, on a two-way street. On a one-way road (named in one_way, or a carriageway of a dual
+    carriageway, CARRIAGEWAY_W: the traffic network drives the same ones one way) a car parks on the right of the way
+    the traffic runs only, never on the left (the median's side of a carriageway), and faces the way the traffic runs,
+    as Accra's drivers park on a one-way street (the director's drive by African Union Park, 28 Nov 2026); the piece's
+    line must run that way, as the road's geometry does. Returns [{"x", "z", "y", "yaw", "colour"}] in builder axes, yaw in degrees
     clockwise from north, as build_lookdev.py writes its parked cars."""
     if not pieces:
         return []
@@ -2244,6 +2252,7 @@ def place_parked(rule, pieces, buildings, lap, widths=ROAD_WIDTH):
             continue
         w = road_width(cls, name, widths, rid)
         off = w / 2 - (rule["inset_m"] if w < rule["narrow_m"] else rule["wide_inset_m"])
+        one = name in one_way or rid in CARRIAGEWAY_W
         for k, d in enumerate(np.arange(rule["step_m"] / 2, line.length - rule["step_m"] / 2 + 1e-6, rule["step_m"])):
             p = np.array(line.interpolate(d).coords[0])
             t = np.subtract(line.interpolate(min(d + 1.0, line.length)).coords[0], line.interpolate(max(d - 1.0, 0.0)).coords[0])
@@ -2251,7 +2260,7 @@ def place_parked(rule, pieces, buildings, lap, widths=ROAD_WIDTH):
                 continue
             t = t / np.linalg.norm(t)
             left = np.array([-t[1], t[0]])
-            for side in (1, -1):
+            for side in ((-1,) if one else (1, -1)):
                 if unit_hash(rid, "park", piece, side, k) >= take:
                     continue
                 c = p + left * side * off
@@ -2270,7 +2279,7 @@ def place_parked(rule, pieces, buildings, lap, widths=ROAD_WIDTH):
                 if not clear_of_cars(c):
                     continue
                 grid.setdefault((int(math.floor(c[0] / gap)), int(math.floor(c[1] / gap))), []).append(c)
-                face = t if unit_hash(rid, "parkdir", piece, side, k) < 0.5 else -t
+                face = t if one or unit_hash(rid, "parkdir", piece, side, k) < 0.5 else -t
                 out.append({"x": round(float(c[0]), 2), "z": round(float(c[1]), 2), "y": 0.0,
                             "yaw": round(math.degrees(math.atan2(face[0], face[1])), 1),
                             "colour": massing.pick(rule["colours"], unit_hash(rid, "parkcol", piece, side, k))})
