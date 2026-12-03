@@ -1177,12 +1177,13 @@ def sign_atlas(path):
                 size -= 1
                 fs = ImageFont.truetype(cond, size)
             dr.text((x0 + cw / 2, y0 + ch * 0.78), sub, font=fs, fill=fg, anchor="mm")
-    # Weathering: soft noise and a little dirt toward the bottom of each board.
-    rng = np.random.default_rng(7)
+    # Weathering: a little dirt toward the bottom of each board. No per-pixel noise (until 3 Dec 2026 a grain of
+    # sigma 6): Basis UASTC cannot compress noise, and that grain alone was 1.54 MB of the atlas's 2.11 MB in the
+    # KTX2 block, the largest image of the game's first load, for a texture seen at 6 mm a pixel (circle-game
+    # docs/perf.md, "The first load back under 10 MB, again"). Smooth, the atlas is 0.57 MB and its letters sharper.
     arr = np.asarray(img).astype(np.float32)
-    noise = rng.normal(0, 6, arr.shape[:2])[..., None]
     grad = np.tile(np.linspace(0, 1, ch), H // ch)[:, None, None] ** 3 * 28
-    arr = np.clip(arr + noise - grad, 0, 255).astype(np.uint8)
+    arr = np.clip(arr - grad, 0, 255).astype(np.uint8)
     Image.fromarray(arr).filter(ImageFilter.GaussianBlur(0.6)).save(path)
 
 
@@ -1264,7 +1265,10 @@ def interiors_atlas(path):
             arr = np.asarray(tile).astype(np.float32)
             yy, xx = np.mgrid[0:S, 0:S] / S
             light = np.clip(1.1 - 0.9 * np.hypot((xx - 0.5) * 0.8, yy - 0.05), 0.3, 1.0)
-        arr = arr * light[..., None] + rng.normal(0, 4, (S, S, 1))
+        # No per-pixel grain since 3 Dec 2026 (as the signs' atlas, sign_atlas): ETC1S spent 0.16 MB of the game's
+        # first load on it, behind glass and a 1.2 px blur. Still drawn, so the cells after it keep their layout.
+        rng.normal(0, 4, (S, S, 1))
+        arr = arr * light[..., None]
         img.paste(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), (x0, y0))
     img.save(path)
 
