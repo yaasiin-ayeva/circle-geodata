@@ -152,5 +152,15 @@ for fascia in (True, False):
         check("without a fascia the board stays 0.18 m out", abs(depth - 0.18) < 1e-9, f"{depth:.2f} m")
         check("without a fascia it stays in the building's object", all(q[0] == "LookDev_Buildings_0_0" for q in board + edges))
 
+# The signs' atlas carries no per-pixel noise (build_lookdev.py sign_atlas, 3 Dec 2026): Basis UASTC cannot compress
+# it, and a grain of sigma 6 was 1.54 MB of the game's first load. Most neighbouring pixels are equal on smooth boards
+# (82 % with the dirt gradient and the blur; 9 % with the grain).
+with tempfile.TemporaryDirectory() as tmp:
+    atlas = os.path.join(tmp, "signs-atlas.png")
+    bl.sign_atlas(atlas)
+    px = np.asarray(Image.open(atlas)).astype(np.int16)
+    same = float((np.diff(px, axis=1) == 0).mean())
+    check("the signs' atlas is smooth, without a per-pixel grain", same > 0.6, f"{same:.0%} of neighbours equal")
+
 print("all passed" if not failures else f"{failures} failed")
 sys.exit(1 if failures else 0)
