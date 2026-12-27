@@ -217,11 +217,13 @@ ADABRAKA_LAP = {"route": [(5.5660, -0.2138), (5.5650, -0.2070), (5.5745, -0.1986
 LOME_ORIGIN = (6.12960, 1.21600)                   # the Monument de l'Independance (OpenStreetMap node 1709321768)
 LOME_CENTRE = {"south": 6.1115, "north": 6.1420, "west": 1.2010, "east": 1.2420}
 # Its lap: east on the seafront, north on the Avenue Georges Pompidou, the Avenue de Calais to the Boulevard du 13
-# Janvier and down it to the sea (lat, lon, each a vertex of the carriageway driven).
-LOME_LAP = {"route": [(6.118900, 1.214570), (6.122040, 1.222170), (6.126800, 1.220570), (6.131010, 1.219060),
-                      (6.130680, 1.212480), (6.125630, 1.209340), (6.120520, 1.210750)]}
-LOME_CENTRE_LAP = {"route": [(6.118900, 1.214570), (6.129340, 1.237570), (6.134550, 1.233480), (6.136810, 1.224970),
-                             (6.130680, 1.212480), (6.120520, 1.210750)]}
+# Janvier and down it to the sea (lat, lon, each a junction on the carriageway driven: route_lap() snaps to junctions).
+LOME_LAP = {"route": [(6.117750, 1.211790), (6.120700, 1.218930), (6.122040, 1.222170), (6.128500, 1.220000), (6.130060, 1.219460),
+                      (6.132040, 1.217740), (6.131870, 1.213660), (6.124050, 1.209770), (6.119810, 1.210940)]}
+# And the streamed area's: the seafront on to the port road, then the whole Boulevard circulaire back to the sea.
+LOME_CENTRE_LAP = {"route": [(6.117750, 1.211790), (6.122040, 1.222170), (6.127950, 1.237960), (6.132720, 1.235940),
+                             (6.134550, 1.233480), (6.136710, 1.226510), (6.136940, 1.223460), (6.135950, 1.219100),
+                             (6.133760, 1.215520), (6.131870, 1.213660), (6.124050, 1.209770), (6.119810, 1.210940)]}
 
 AREAS = {
     # About 1.3 km2 of Osu: Danquah Circle, the north half of Oxford Street, Ring Road East.
