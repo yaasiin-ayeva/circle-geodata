@@ -59,6 +59,7 @@ from shapely.ops import substring
 import landmark_footprints
 import road_overrides
 import avenue_kit
+from cities import crs_of
 import massing
 import typology
 
@@ -205,6 +206,23 @@ MILESTONE2 = {"south": 5.5420, "north": 5.5750, "west": -0.2200, "east": -0.1370
 ADABRAKA_LAP = {"route": [(5.5660, -0.2138), (5.5650, -0.2070), (5.5745, -0.1986), (5.5710, -0.2120)],
                 "one_way": ONE_WAY_ROADS}
 
+# Lome, Togo (aoi/slices.geojson "lome"; slice in data/work/slice-lome; circle-game docs/lome.md), the first city beyond
+# Accra: its own origin, so its own frame (cities.py crs_of), and its own world file.
+#   lome: home, loaded whole: the seafront (Boulevard de la Republique) from the Boulevard du 13 Janvier to the Avenue
+#   Georges Pompidou, up to the Monument de l'Independance and its roundabout. Its south edge lies past the coastline,
+#   so the beach's ground is laid.
+#   lome-centre: round it, in tiles: Kodjoviakope to the Ghana border's side streets, the Grand Marche, the Boulevard
+#   circulaire (13 Janvier) whole, to the lagoon's south bank. Its named road only seeds the region; the box is taken
+#   whole. The west edge stays 150 m inside Togo.
+LOME_ORIGIN = (6.12960, 1.21600)                   # the Monument de l'Independance (OpenStreetMap node 1709321768)
+LOME_CENTRE = {"south": 6.1115, "north": 6.1420, "west": 1.2010, "east": 1.2420}
+# Its lap: east on the seafront, north on the Avenue Georges Pompidou, the Avenue de Calais to the Boulevard du 13
+# Janvier and down it to the sea (lat, lon, each a vertex of the carriageway driven).
+LOME_LAP = {"route": [(6.118900, 1.214570), (6.122040, 1.222170), (6.126800, 1.220570), (6.131010, 1.219060),
+                      (6.130680, 1.212480), (6.125630, 1.209340), (6.120520, 1.210750)]}
+LOME_CENTRE_LAP = {"route": [(6.118900, 1.214570), (6.129340, 1.237570), (6.134550, 1.233480), (6.136810, 1.224970),
+                             (6.130680, 1.212480), (6.120520, 1.210750)]}
+
 AREAS = {
     # About 1.3 km2 of Osu: Danquah Circle, the north half of Oxford Street, Ring Road East.
     "osu-poc": {"south": 5.5575, "north": 5.5695, "west": -0.1870, "east": -0.1780,
@@ -244,6 +262,11 @@ AREAS = {
                               "boxes": (MILESTONE2,)},
                  "minus": ["osu-poc", "ring-road", "liberation", "central", "kaneshie", "labadi"],
                  "origin": OSU_ORIGIN, "lap": ADABRAKA_LAP, "district": "adabraka"},
+    "lome": {"south": 6.1160, "north": 6.1330, "west": 1.2085, "east": 1.2230,
+             "origin": LOME_ORIGIN, "lap": LOME_LAP, "district": "lome"},
+    "lome-centre": {"corridor": {"roads": ("Boulevard du 13 Janvier",), "half_width_m": 50.0, "within": LOME_CENTRE,
+                                 "boxes": (LOME_CENTRE,)},
+                    "minus": ["lome"], "origin": LOME_ORIGIN, "lap": LOME_CENTRE_LAP, "district": "lome"},
 }
 
 # The office districts (typology.py "tower"): footprints of 700 m2 or more with no mapped floors stand as glass towers
@@ -354,6 +377,13 @@ DISTRICT_RULES = {
                              "colours": [("grey", 0.20), ("black", 0.20), ("silver", 0.18), ("white", 0.16),
                                          ("red", 0.08), ("blue", 0.06), ("taxi", 0.12)]}},
 }
+# Lome (AREAS "lome", "lome-centre"): no survey yet, so estimates, all of them (circle-game docs/lome.md, "What is
+# approximate"): walled yards off the main roads and cars parked along the side streets as on Accra's Ring Road
+# corridor, and the wall materials' even mix. No yellow Ghanaian taxi among the parked cars.
+DISTRICT_RULES["lome"] = {**DISTRICT_RULES["ring-road"],
+                          "parking": {**DISTRICT_RULES["ring-road"]["parking"],
+                                      "colours": [("grey", 0.23), ("black", 0.22), ("silver", 0.21), ("white", 0.18),
+                                                  ("red", 0.09), ("blue", 0.07)]}}
 # The old centre shares Jamestown's paints and its read shop signs (they stand in Jamestown, inside its box).
 DISTRICT_RULES["central"].update(paints=DISTRICT_RULES["jamestown"]["paints"], signs=DISTRICT_RULES["jamestown"]["signs"])
 
@@ -1159,8 +1189,10 @@ def avenue_building(mesh, obj, wall, bid, poly, n, height, floors, parapet, src,
 def build(args):
     area = AREAS[args.name]
     rules = DISTRICT_RULES.get(area.get("district", "osu"), DISTRICT_RULES["osu"])
-    to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32630", always_xy=True)
-    to_ll = Transformer.from_crs("EPSG:32630", "EPSG:4326", always_xy=True)
+    # The city's own UTM zone (scripts/cities.py): zone 30 for Accra, 31 for Lome.
+    crs = crs_of(*area["origin"])
+    to_utm = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    to_ll = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
     oe, on = to_utm.transform(area["origin"][1], area["origin"][0])
 
     def local(geom):
@@ -1219,7 +1251,7 @@ def build(args):
     CARRIAGEWAY_GAP.clear()
     CARRIAGEWAY_W.update(find_carriageways(roads))
     LANES.clear()
-    LANES.update(match_lanes(roads, load_osm_lanes(), local))
+    LANES.update(match_lanes(roads, load_osm_lanes(getattr(args, "osm_lanes", OSM_LANES)), local))
     if LANES:
         by_n = Counter(LANES.values())
         print(f"OSM lane counts: {len(LANES)} road segments ({', '.join(f'{v} with {k}' for k, v in sorted(by_n.items()))})")
@@ -1620,8 +1652,10 @@ def build(args):
                           for p in getattr(clip.simplify(5.0), "geoms", [clip.simplify(5.0)]) if isinstance(p, Polygon)],
             "joins": area.get("minus", [])} if "corridor" in area else {}),
         "origin_wgs84": {"lat": area["origin"][0], "lon": area["origin"][1]},
-        "origin_utm30n": {"e": round(oe, 2), "n": round(on, 2)},
-        "offset_from_world_origin_m": {"x": round(oe - WORLD_ORIGIN_UTM[0], 2), "z": round(on - WORLD_ORIGIN_UTM[1], 2)},
+        # Accra's areas carry their place in Circle's frame, as before; a city abroad its own zone.
+        **({"origin_utm30n": {"e": round(oe, 2), "n": round(on, 2)},
+            "offset_from_world_origin_m": {"x": round(oe - WORLD_ORIGIN_UTM[0], 2), "z": round(on - WORLD_ORIGIN_UTM[1], 2)}}
+           if crs == "EPSG:32630" else {"crs": crs, "origin_utm": {"e": round(oe, 2), "n": round(on, 2)}}),
         "bounds_m": {"xmin": round(minx, 1), "xmax": round(maxx, 1), "zmin": round(miny, 1), "zmax": round(maxy, 1)},
         "axes": "x east, y up, z north, metres from origin",
         "stats": {"buildings": nb, "road_km": round(road_km, 2), "lights": len(lights),
@@ -2474,6 +2508,8 @@ def main():
                          "corridor comes first where they meet; without it they are built as before")
     ap.add_argument("--elevated", default=ELEVATED,
                     help="the interchanges and flyovers (scripts/elevated.py); without the file every road is on the ground")
+    ap.add_argument("--osm-lanes", default=OSM_LANES,
+                    help="OpenStreetMap's lane counts (osm_lanes.py): Accra's by default, another city's own file (cities.py)")
     ap.add_argument("--no-massing", action="store_true",
                     help="plain extruded footprints, no roofs, bulkheads, frames or compound walls (the old district)")
     ap.add_argument("--no-ev", action="store_true", help="no electric-vehicle chargers (no evChargers), as before")

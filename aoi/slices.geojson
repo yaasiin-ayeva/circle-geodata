@@ -312,6 +312,86 @@
           ]
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "lome",
+        "city": "lome",
+        "milestone": 9,
+        "description": "Lome, Togo: the seafront and the centre round the Monument de l'Independance, the Grand Marche, Kodjoviakope and the Boulevard du 13 Janvier, to the lagoon (the lome and lome-centre areas, build_district.py AREAS). The first city beyond Accra.",
+        "south": 6.105,
+        "north": 6.15,
+        "west": 1.195,
+        "east": 1.25
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              1.195,
+              6.105
+            ],
+            [
+              1.25,
+              6.105
+            ],
+            [
+              1.25,
+              6.15
+            ],
+            [
+              1.195,
+              6.15
+            ],
+            [
+              1.195,
+              6.105
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "cotonou",
+        "city": "cotonou",
+        "milestone": 10,
+        "description": "Cotonou, Benin: the port and the Boulevard de la Marina, Ganhi, Dantokpa, the Etoile Rouge and the lagoon's bridges. Counted for the backlog (circle-game docs/cities-backlog.md), not built yet.",
+        "south": 6.34,
+        "north": 6.385,
+        "west": 2.38,
+        "east": 2.46
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              2.38,
+              6.34
+            ],
+            [
+              2.46,
+              6.34
+            ],
+            [
+              2.46,
+              6.385
+            ],
+            [
+              2.38,
+              6.385
+            ],
+            [
+              2.38,
+              6.34
+            ]
+          ]
+        ]
+      }
     }
   ]
 }

@@ -9,6 +9,7 @@ The file is checked in, so a build needs no network and gives the same city each
 
     python3 scripts/osm_lanes.py                      # every area in aoi/slices.geojson
     python3 scripts/osm_lanes.py --out aoi/osm-lanes.geojson
+    python3 scripts/osm_lanes.py --city lome --pbf data/osm/togo.osm.pbf   # a city beyond Accra, into its own file
     python3 scripts/osm_lanes.py --pbf data/osm/ghana.osm.pbf   # from an extract instead of Overpass (pyosmium)
 
 OpenStreetMap data is ODbL 1.0 (../ATTRIBUTION.md already credits it).
@@ -30,10 +31,13 @@ HIGHWAYS = "motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|p
 KEEP = ("name", "highway", "oneway", "lanes", "lanes:forward", "lanes:backward", "width")
 
 
-def union_box(path):
+def union_box(path, city="accra"):
+    """The box round every slice of one city (a slice with no "city" is Accra's)."""
     with open(path) as f:
         fc = json.load(f)
-    ps = [ft["properties"] for ft in fc["features"]]
+    ps = [ft["properties"] for ft in fc["features"] if ft["properties"].get("city", "accra") == city]
+    if not ps:
+        sys.exit(f"no slice of the city '{city}' in {path}")
     return min(p["south"] for p in ps), min(p["west"] for p in ps), max(p["north"] for p in ps), max(p["east"] for p in ps)
 
 
@@ -83,10 +87,12 @@ def from_pbf(pbf, box):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aoi", default="aoi/slices.geojson")
-    ap.add_argument("--out", default="aoi/osm-lanes.geojson")
+    ap.add_argument("--city", default="accra", help="whose slices: accra, or a city of cities.py")
+    ap.add_argument("--out", help="default aoi/osm-lanes.geojson, or aoi/osm-lanes-<city>.geojson for another city")
     ap.add_argument("--pbf", help="read an OpenStreetMap extract (.osm.pbf) instead of asking Overpass")
     args = ap.parse_args()
-    box = union_box(args.aoi)
+    args.out = args.out or ("aoi/osm-lanes.geojson" if args.city == "accra" else f"aoi/osm-lanes-{args.city}.geojson")
+    box = union_box(args.aoi, args.city)
     data = from_pbf(args.pbf, box) if args.pbf else fetch(box)
     feats = []
     for el in sorted(data.get("elements", []), key=lambda x: x["id"]):

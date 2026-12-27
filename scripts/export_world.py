@@ -7,7 +7,7 @@ The first scene is home: the game loads its district (and its dressed block) bef
 single district. The others are streamed by distance from the car, tile by tile when their scene lists tiles
 (export_scene.py --tiles), else as one GLB. Their scene data (street lights, roads, solid outlines, parked cars,
 laps) is small and is merged at load. Each area carries its offset from home's origin in glTF x and z metres (x
-east, z south), from the scenes' WGS84 origins in UTM 30N, so areas built from different origins still line up;
+east, z south), from the scenes' WGS84 origins in home's UTM zone, so areas built from different origins still line up;
 the Ring Road shares Osu's origin, so its offset is zero.
 
 It also names the world file in home's scene (files.world), which is how the game knows to ask for it: a scene that
@@ -19,6 +19,8 @@ import json
 import os
 
 from pyproj import Transformer
+
+from cities import crs_of
 
 
 def name_world(scene_path, world_file):
@@ -50,11 +52,12 @@ def main():
     ap.add_argument("--name", required=True, help="the world's name: the district the game starts on")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
-    to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32630", always_xy=True)
-    areas, home = [], None
+    areas, home, to_utm = [], None, None
     for path in args.scenes:
         s = json.load(open(path))
         o = s["origin_wgs84"]
+        if to_utm is None:   # one frame for the world: home's UTM zone (cities.py)
+            to_utm = Transformer.from_crs("EPSG:4326", crs_of(o["lat"], o["lon"]), always_xy=True)
         e, n = to_utm.transform(o["lon"], o["lat"])
         if home is None:
             home = (e, n)
