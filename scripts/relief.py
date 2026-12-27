@@ -58,6 +58,8 @@ from pyproj import Transformer
 from shapely.geometry import LineString
 from scipy import ndimage
 
+from cities import crs_of
+
 DEM_URL = "https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif"
 ATTRIBUTION = ("Produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH "
                "2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.")
@@ -75,6 +77,9 @@ H0, Q = -20.0, 0.01   # encoding
 # Per road class: profile smoothing sigma (m), bank width (m).
 PROFILE = {"motorway": (70, 25), "trunk": (70, 25), "primary": (45, 25), "secondary": (45, 18)}
 PROFILE_DEFAULT = (25, 12)
+
+# The world's UTM zone (cities.py), set by main() from the world's origin: zone 30 for Accra.
+CRS = "EPSG:32630"
 
 
 def dem_name(lat, lon):
@@ -150,7 +155,7 @@ def load_cover(folder, lat0, lat1, lon0, lon1):
 
 def cover_shares(cover, north, west, px, origin_utm, grid):
     """Built, tree and water shares (0-255) round each node of `grid`, from 8 x 8 samples 16 m apart."""
-    to_ll = Transformer.from_crs("EPSG:32630", "EPSG:4326", always_xy=True)
+    to_ll = Transformer.from_crs(CRS, "EPSG:4326", always_xy=True)
     off = (np.arange(8) - 3.5) * (grid.step / 8)
     built = np.zeros((grid.nz, grid.nx), np.float32)
     tree = np.zeros_like(built)
@@ -219,7 +224,7 @@ def world_structures(world, folder, elevated_path):
     if not ids or not elevated_path or not os.path.exists(elevated_path):
         return [], []
     d = json.load(open(elevated_path))
-    to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32630", always_xy=True)
+    to_utm = Transformer.from_crs("EPSG:4326", CRS, always_xy=True)
     o = world["origin_wgs84"]
     oe, on = to_utm.transform(o["lon"], o["lat"])
     move = lambda pts: [[round(x - oe, 2), round(on - y, 2)] for x, y in pts]
@@ -749,7 +754,7 @@ class Grid:
 
 def sample_dem(bare, north, west, px, origin_utm, x, z):
     """Bicubic heights of the bare DEM at world points (step 2)."""
-    to_ll = Transformer.from_crs("EPSG:32630", "EPSG:4326", always_xy=True)
+    to_ll = Transformer.from_crs(CRS, "EPSG:4326", always_xy=True)
     lon, lat = to_ll.transform(origin_utm[0] + x.ravel(), origin_utm[1] - z.ravel())
     col = (np.asarray(lon) - west) / px - 0.5
     row = (north - np.asarray(lat)) / px - 0.5
@@ -944,9 +949,11 @@ def main():
     args = ap.parse_args()
 
     world, roads = world_roads(args.world)
+    global CRS
     o = world["origin_wgs84"]
-    to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32630", always_xy=True)
-    to_ll = Transformer.from_crs("EPSG:32630", "EPSG:4326", always_xy=True)
+    CRS = crs_of(o["lat"], o["lon"])
+    to_utm = Transformer.from_crs("EPSG:4326", CRS, always_xy=True)
+    to_ll = Transformer.from_crs(CRS, "EPSG:4326", always_xy=True)
     origin = to_utm.transform(o["lon"], o["lat"])
     wx0, wz0, wx1, wz1 = world_bounds(world)
     # The coarse grid's box, on its own step; the DEM box around it.
@@ -1051,7 +1058,7 @@ def main():
 
     if args.shore and os.path.exists(args.shore):
         with open(args.shore) as f:
-            print(f"shore: {shore_drop(h, fine, json.load(f), origin, to_utm)} nodes lowered seaward of Osu's coastline")
+            print(f"shore: {shore_drop(h, fine, json.load(f), origin, to_utm)} nodes lowered seaward of {os.path.basename(args.shore)}'s coastline")
 
     os.makedirs(os.path.join(args.out, "t"), exist_ok=True)
     total = 0

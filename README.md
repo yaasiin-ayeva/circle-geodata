@@ -20,6 +20,7 @@ Pre-production. The area files, the Overture counting and extraction script, the
 | [aoi/landmarks.geojson](aoi/landmarks.geojson) | Hero landmarks, with how each one is built |
 | [aoi/osm-lanes.geojson](aoi/osm-lanes.geojson), [scripts/osm_lanes.py](scripts/osm_lanes.py) | OpenStreetMap's lane counts on the main roads (ODbL), checked in so a build needs no network; `build_district.py` draws each carriageway with its lanes (3.5 m each), the lane lines between them and a laterite verge outside, and passes the count to the game's traffic |
 | [aoi/road-overrides.geojson](aoi/road-overrides.geojson), [scripts/road_overrides.py](scripts/road_overrides.py) | The roads OpenStreetMap tags for the public street they are not (ODbL), each drawn in another class and at another width: `OVERRIDES`, keyed by OpenStreetMap way, matched to Overture's segments by shape; The Gallery's compound drive (way 1230501216, tagged `residential`) is drawn as a 3 m `service` drive. `build_district.py --no-road-overrides` draws them by their tags |
+| [scripts/cities.py](scripts/cities.py), [aoi/osm-lanes-lome.geojson](aoi/osm-lanes-lome.geojson), [aoi/lome-shore.geojson](aoi/lome-shore.geojson) | The cities beyond Accra: each one's home and streamed areas, slice, OpenStreetMap extract, lane counts and shore, and the UTM zone an origin lies in. See [Lomé, the first city beyond Accra](#lomé-the-first-city-beyond-accra); `python3 tests/test_cities.py` |
 | [scripts/overture_slice.py](scripts/overture_slice.py) | Counts or extracts Overture buildings and roads inside an area |
 | [scripts/build_lookdev.py](scripts/build_lookdev.py) | Dresses the first 220 m of Oxford Street at target quality: facades with windows, bars, AC units and shopfronts, the shop signs and billboards transcribed on Oxford Street and the lap, rooms and shop interiors behind lit glass, sidewalks, gutters, power lines, kiosks, umbrellas |
 | [scripts/build_district.py](scripts/build_district.py) | Turns an export into a drivable district for the engines: OBJ meshes, streetlights, a benchmark lap ([requirements-district.txt](requirements-district.txt)) |
@@ -206,6 +207,17 @@ gltfpack -i data/work/web/jamestown.glb -o data/work/web/jamestown.pack.glb -cc 
 - **Not built yet:** the harbour, kiosks along the street edges, timber poles with tangled wires, the white-over-blue band on long walls.
 
 `export_scene.py` names the scene's GLB after the district file (`jamestown.json` gives `jamestown.glb`); `--glb` overrides it.
+
+### Lomé, the first city beyond Accra
+
+The seafront boulevard, the Monument de l'Indépendance, the administrative quarter and the Grand Marché, built by circle-game's `bash scripts/build-town.sh lome` and loaded with `?city=lome` (circle-game `docs/cities.md`, `docs/lome.md`).
+
+- **Its own frame:** origin 6.1296° N, 1.2160° E, in UTM zone 31N, where Accra's is 30N. `crs_of(lat, lon)` in `scripts/cities.py` gives an area's zone from its origin, so every Accra area keeps the frame it had: Jamestown built before and after this change is the same file for file.
+- **Two areas:** `lome` (home, 6.1160 to 6.1330 N, 1.2085 to 1.2230 E) and `lome-centre` round it (6.1115 to 6.1420 N, 1.2010 to 1.2420 E), in 500 m tiles.
+- **The build of 27 December 2026** (Overture 2026-12-16.0): 32,539 buildings, 220 km of road, 1,393 street lights and 5,529 parked cars; 1.22 million triangles, 16.2 MB packed.
+- **The rules** (`DISTRICT_RULES["lome"]`) are the Ring Road's, without Accra's yellow-winged taxis among the parked cars: estimates, no street of Lomé has been surveyed yet.
+- **Not used:** `imagery.py` (the mosaic is Accra's), `elevated.py` (its sites are Accra's), the landmark footprints, the road overrides and the documented chargers.
+- **A new city** needs an area in `aoi/slices.geojson` (with `city`), its boxes and laps in `build_district.py`, an entry in `CITIES`, its lanes (`osm_lanes.py --city`) and its shore. `cotonou` has its slice counted (82,636 buildings, 6,240 road segments), nothing else.
 
 ### The Ring Road, streamed beside Osu
 
